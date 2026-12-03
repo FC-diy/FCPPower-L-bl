@@ -1,0 +1,223 @@
+<!--index.wxml-->
+<navigation-bar title="FCPower-L" back="{{false}}" color="#FFFFFF" background="#07111F"></navigation-bar>
+<scroll-view class="scrollarea" scroll-y type="list" enhanced show-scrollbar="{{false}}">
+  <view class="page">
+    <view class="hero">
+      <view class="hero-copy">
+        <view class="hero-title">可调电源监控台</view>
+        <view class="hero-subtitle">{{statusText}}</view>
+      </view>
+      <view class="hero-status {{connected ? 'is-online' : ''}}">
+        <view class="status-dot"></view>
+        <text>{{connected ? 'ONLINE' : 'OFFLINE'}}</text>
+      </view>
+    </view>
+
+    <view class="card compact-card">
+      <view class="card-head">
+        <view class="card-title">设备连接</view>
+        <view class="badge {{connected ? 'badge-on' : ''}}">{{connected ? '已连接' : '未连接'}}</view>
+      </view>
+      <view wx:if="{{showDeviceList}}" class="device-mask" bindtap="onDeviceListClose"></view>
+      <view class="select-wrap">
+        <view class="select-box {{scanning || connected ? 'is-disabled' : ''}} {{showDeviceList ? 'is-open' : ''}}" bindtap="onDeviceListToggle">
+          <view class="select-icon">⌁</view>
+          <view class="select-content">
+            <view class="select-label">BLE 设备</view>
+            <view class="select-value {{deviceNames.length ? '' : 'is-placeholder'}}">{{deviceNames.length ? deviceNames[deviceIndex] : '尚未发现设备'}}</view>
+          </view>
+          <view class="select-arrow {{showDeviceList ? 'is-open' : ''}}">▾</view>
+        </view>
+        <view wx:if="{{showDeviceList}}" class="device-menu">
+          <view wx:if="{{!devices.length}}" class="device-empty">暂无设备，请先扫描</view>
+          <view
+            wx:for="{{devices}}"
+            wx:key="deviceId"
+            class="device-option {{index === deviceIndex ? 'is-selected' : ''}}"
+            data-index="{{index}}"
+            bindtap="onDeviceSelect"
+          >
+            <view class="device-option-name">{{item.name || item.deviceId}}</view>
+            <view class="device-option-id">{{item.deviceId}} · {{item.RSSI}}dBm</view>
+          </view>
+        </view>
+      </view>
+      <view class="connection-actions">
+        <button class="action-btn btn-secondary" loading="{{scanning}}" disabled="{{scanning || connecting}}" hover-class="action-hover" bindtap="onScanTap">扫描</button>
+        <button class="action-btn {{connected ? 'btn-danger' : 'btn-primary'}}" loading="{{connecting}}" disabled="{{connecting || (!connected && !selectedDeviceId)}}" hover-class="action-hover" bindtap="onConnectTap">{{connected ? '断开连接' : '连接'}}</button>
+      </view>
+    </view>
+
+    <view class="section-head">
+      <view class="section-title">核心数据</view>
+      <view class="data-mode">{{isDemoData ? '演示数据' : '实时数据'}}</view>
+    </view>
+    <view class="metric-grid">
+      <view class="metric-card metric-voltage">
+        <view class="metric-label">输出电压</view>
+        <view class="metric-value-row"><text class="metric-value">{{metrics.voltage}}</text><text class="metric-unit">V</text></view>
+        <view class="metric-bar"><view class="metric-bar-fill voltage-fill"></view></view>
+      </view>
+      <view class="metric-card metric-current">
+        <view class="metric-label">输出电流</view>
+        <view class="metric-value-row"><text class="metric-value">{{metrics.current}}</text><text class="metric-unit">A</text></view>
+        <view class="metric-bar"><view class="metric-bar-fill current-fill"></view></view>
+      </view>
+      <view class="metric-card metric-power">
+        <view class="metric-label">输出功率</view>
+        <view class="metric-value-row"><text class="metric-value">{{metrics.power}}</text><text class="metric-unit">W</text></view>
+        <view class="metric-bar"><view class="metric-bar-fill power-fill"></view></view>
+      </view>
+    </view>
+
+    <view class="secondary-grid">
+      <view class="mini-card"><view class="mini-label">温度</view><view class="mini-value">{{metrics.temperature}}<text class="mini-unit">℃</text></view></view>
+      <view class="mini-card"><view class="mini-label">输入电压</view><view class="mini-value">{{metrics.inputVoltage}}<text class="mini-unit">V</text></view></view>
+      <view class="mini-card"><view class="mini-label">毫安时</view><view class="mini-value">{{metrics.mah}}<text class="mini-unit">mAh</text></view></view>
+      <view class="mini-card"><view class="mini-label">毫瓦时</view><view class="mini-value">{{metrics.mwh}}<text class="mini-unit">mWh</text></view></view>
+    </view>
+
+    <view class="card control-card">
+      <view class="card-head">
+        <view class="card-title">快捷设置与输出控制</view>
+        <view class="output-controls">
+          <view class="output-item">
+            <text class="output-label">OCP</text>
+            <switch checked="{{ocpEnabled}}" color="#FBBF24" bindchange="onOcpChange" />
+          </view>
+          <view class="output-divider"></view>
+          <view class="output-item">
+            <text class="output-label">输出</text>
+            <switch checked="{{outputEnabled}}" color="#38BDF8" bindchange="onOutputChange" />
+          </view>
+        </view>
+      </view>
+
+      <view wx:for="{{controlGroups}}" wx:for-item="group" wx:for-index="groupIndex" wx:key="key" class="control-block {{groupIndex === controlGroups.length - 1 ? 'control-block-last' : ''}}">
+        <view class="control-head">
+          <text class="control-name">{{group.name}}</text>
+          <text class="control-value">{{group.valueText}} {{group.unit}}</text>
+        </view>
+        <view wx:if="{{group.quick.length}}" class="chip-row">
+          <view
+            wx:for="{{group.quick}}"
+            wx:for-item="chip"
+            wx:key="*this"
+            class="chip {{group.value === chip ? 'chip-active' : ''}}"
+            hover-class="chip-hover"
+            data-index="{{groupIndex}}"
+            data-value="{{chip}}"
+            bindtap="onQuickTap"
+          >{{chip + group.unit}}</view>
+        </view>
+        <view class="slider-row">
+          <text class="slider-bound">{{group.minLabel}}</text>
+          <slider
+            class="power-slider"
+            min="{{group.min}}"
+            max="{{group.max}}"
+            step="{{group.step}}"
+            value="{{group.value}}"
+            active-color="{{group.color}}"
+            background-color="#1E293B"
+            block-size="20"
+            block-color="#E0F2FE"
+            data-index="{{groupIndex}}"
+            bindchanging="onSliderChanging"
+            bindchanged="onSliderChanged"
+          />
+          <text class="slider-bound">{{group.maxLabel}}</text>
+        </view>
+        <view class="control-foot"><text>{{group.hint}}</text><text class="setpoint">设定 {{group.valueText}}{{group.unit}}</text></view>
+      </view>
+    </view>
+
+    <view class="card advanced-card">
+      <view class="card-head">
+        <view class="card-title">高级设置</view>
+        <switch checked="{{advancedEnabled}}" color="#A78BFA" bindchange="onAdvancedChange" />
+      </view>
+
+      <view wx:if="{{advancedEnabled}}" class="advanced-content">
+        <view class="advanced-section-title">校准</view>
+
+        <view class="calibration-row">
+          <view class="calibration-info">
+            <view class="calibration-name">输出电压校准（mV）</view>
+            <input class="calibration-input" type="number" maxlength="5" placeholder="输入实测电压 mV" value="{{calibration.outputVoltage}}" bindinput="onOutputVoltageInput" />
+          </view>
+          <view class="question-mark" data-key="outputVoltage" bindlongpress="onCalibrationTip" bindtap="onCalibrationTip">?</view>
+          <button class="small-btn btn-calibrate" hover-class="action-hover" bindtap="onCalibrateOutputVoltage">校准</button>
+        </view>
+
+        <view class="calibration-row">
+          <view class="calibration-info">
+            <view class="calibration-name">输出电流校准（mA）</view>
+            <input class="calibration-input" type="number" maxlength="4" placeholder="输入实测电流 mA" value="{{calibration.outputCurrent}}" bindinput="onOutputCurrentInput" />
+          </view>
+          <view class="question-mark" data-key="outputCurrent" bindlongpress="onCalibrationTip" bindtap="onCalibrationTip">?</view>
+          <button class="small-btn btn-calibrate" hover-class="action-hover" bindtap="onCalibrateOutputCurrent">校准</button>
+        </view>
+
+        <view class="calibration-row">
+          <view class="calibration-info"></view>
+          <view class="question-mark" data-key="voltageSet" bindlongpress="onCalibrationTip" bindtap="onCalibrationTip">?</view>
+          <button class="small-btn btn-calibrate btn-wide" hover-class="action-hover" bindtap="onCalibrateVoltageSet">电压设置校准</button>
+        </view>
+
+        <view class="calibration-row">
+          <view class="calibration-info"></view>
+          <view class="question-mark" data-key="currentSet" bindlongpress="onCalibrationTip" bindtap="onCalibrationTip">?</view>
+          <button class="small-btn btn-calibrate btn-wide" hover-class="action-hover" bindtap="onCalibrateCurrentSet">电流设置校准</button>
+        </view>
+
+        <view class="advanced-section-title">OTA 固件升级</view>
+        <view class="ota-row">
+          <button class="small-btn btn-ota-scan" hover-class="action-hover" bindtap="onFirmwareScanTap">扫描固件</button>
+          <button class="small-btn btn-ota-upgrade" disabled="{{otaUpgrading || !selectedFirmware}}" hover-class="action-hover" bindtap="onOtaUpgradeTap">{{otaUpgrading ? '升级中' : '开始升级'}}</button>
+        </view>
+        <view class="selected-firmware {{selectedFirmware ? 'has-firmware' : ''}}">
+          <view class="selected-firmware-icon">{{selectedFirmware ? '✓' : '—'}}</view>
+          <view class="selected-firmware-text">
+            <view class="selected-firmware-label">当前固件</view>
+            <view class="selected-firmware-value">{{selectedFirmware ? selectedFirmware : '尚未选择固件'}}</view>
+          </view>
+          <view wx:if="{{selectedFirmware}}" class="selected-firmware-size">{{selectedFirmwareSize}}</view>
+        </view>
+        <view wx:if="{{otaUpgrading}}" class="ota-progress">
+          <view class="ota-progress-head">
+            <text>升级进度</text>
+            <text>{{otaProgressText}}</text>
+          </view>
+          <view class="ota-progress-track">
+            <view class="ota-progress-fill" style="width: {{otaProgressPercent}}%"></view>
+          </view>
+        </view>
+        <view class="firmware-wrap">
+          <view wx:if="{{showFirmwareList}}" class="firmware-menu">
+            <view wx:if="{{!firmwareList.length}}" class="firmware-empty">{{otaStatus}}</view>
+            <view
+              wx:for="{{firmwareList}}"
+              wx:key="version"
+              class="firmware-option {{selectedFirmware === item.version ? 'is-selected' : ''}}"
+              data-version="{{item.version}}"
+              bindtap="onFirmwareSelect"
+            >
+              <view class="firmware-name">固件 {{item.version}}</view>
+              <view class="firmware-meta">{{item.size}} · {{item.note}}</view>
+            </view>
+          </view>
+        </view>
+        <view class="ota-hint">{{otaStatus}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{showCalibrationTip}}" class="tip-mask" bindtap="onCalibrationTipClose">
+      <view class="tip-popover" catchtap="onTipPopoverTap">
+        <view class="tip-title">校准说明</view>
+        <view class="tip-content">{{calibrationTip}}</view>
+        <view class="tip-close" hover-class="action-hover" bindtap="onCalibrationTipClose">知道了</view>
+      </view>
+    </view>
+  </view>
+</scroll-view>

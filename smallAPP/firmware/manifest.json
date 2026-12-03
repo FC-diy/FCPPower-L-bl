@@ -1,0 +1,9 @@
+{
+  "firmwares": [
+    {
+      "version": "v1.0",
+      "file": "v1.0.js",
+      "note": "本地固件"
+    }
+  ]
+}
